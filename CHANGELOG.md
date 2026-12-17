@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-17
+
+### Changed
+- **Vditor 4.0.1**: Upgrade from 3.11.2 for instant-render and preview bugfixes, and the media-render XSS fix. Split-screen mode now uses a plain textarea and no longer highlights Markdown or offers autocomplete.
+- **Tauri 2.13.1**: Upgrade the app runtime, CLI, and plugins (updater 2.14.1). The updater now checks the version inside the update signature and no longer lets the webview request a downgrade. Rust 1.92 is required.
+- **Vue 3.5.47 / Element Plus 2.14.9 / uuid 14.0.3**: Patch and minor updates. Pinia stays on 3.0.4.
+
 ## [0.9.1] - 2026-07-07
 
 ### Added
@@ -255,7 +262,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.2.0] - 2022-09-25
 Demo
 
-[Unreleased]: https://github.com/jeeinn/tauri-markdown/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/jeeinn/tauri-markdown/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/jeeinn/tauri-markdown/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/jeeinn/tauri-markdown/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/jeeinn/tauri-markdown/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/jeeinn/tauri-markdown/compare/v0.8.0...v0.8.1
