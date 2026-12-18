@@ -124,6 +124,53 @@ html.dark .language-label {
   flex: 1;
 }
 
+/* 更新提示对话框（立即更新 / 稍后更新 / 忽略本次更新） */
+.update-choice-message__text {
+  line-height: 1.6;
+  margin-bottom: 14px;
+  word-break: break-word;
+}
+
+.update-choice-message__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 更新通知（后台下载进度 / 重启提示） */
+.update-notification-content {
+  line-height: 1.5;
+}
+
+.update-progress-bar {
+  margin-top: 8px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--el-fill-color, #e4e7ed);
+  overflow: hidden;
+}
+
+.update-progress-bar__inner {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--el-color-primary, #409eff);
+  transition: width 0.2s ease;
+}
+
+.update-progress-text {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary, #909399);
+}
+
+.update-notification-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 /* 拖拽文件高亮遮罩层 */
 .drop-overlay {
   position: fixed;

@@ -761,8 +761,24 @@ export default {
 
     // ─── 更新检查 ─────────────────────────────────────────────────────────────
 
+    // 是否存在未保存的文档（用于更新重启前提示）
+    hasUnsavedDocuments() {
+      if (this.multiTabMode) {
+        for (const tab of this.tabStore.tabs) {
+          const vditor = this.tabContentRefs.get(tab.id)?.vditorRef
+          if (vditor ? vditor.isContentModified : tab.contentModified) return true
+        }
+        return false
+      }
+      return !!this.getActiveVditor()?.isContentModified
+    },
+
     async checkForUpdate(manual = false) {
-      await _checkForUpdate({ i18n: this.menuI18n.updater || {}, manual })
+      await _checkForUpdate({
+        i18n: this.menuI18n.updater || {},
+        manual,
+        hasUnsavedChanges: () => this.hasUnsavedDocuments(),
+      })
     },
 
     // ─── 语言切换 ─────────────────────────────────────────────────────────────
