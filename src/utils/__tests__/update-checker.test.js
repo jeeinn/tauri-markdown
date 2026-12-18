@@ -286,7 +286,9 @@ describe('update-checker', () => {
       deferred.failDownload(new Error('boom'))
 
       await vi.waitFor(() => {
-        expect(ElNotification.error).toHaveBeenCalled()
+        expect(ElNotification.error).toHaveBeenCalledWith(expect.objectContaining({
+          message: expect.stringContaining('下载更新时发生错误'),
+        }))
       })
       expect(deferred.close).toHaveBeenCalled()
 
@@ -362,6 +364,70 @@ describe('update-checker', () => {
         expect.any(String),
         expect.objectContaining({ type: 'warning' })
       )
+    })
+
+    it('取消重启确认后应重新显示就绪通知', async () => {
+      const { check } = await import('@tauri-apps/plugin-updater')
+      const deferred = createDeferredUpdate('2.0.0')
+      check.mockResolvedValue(deferred.update)
+      mockDialogChoice('update')
+
+      await checkForUpdate({ manual: true, hasUnsavedChanges: () => false })
+      deferred.finishDownload()
+
+      await vi.waitFor(() => {
+        expect(pendingReadyOptions()).toBeTruthy()
+      })
+
+      const restartButton = findButtonByLabel(pendingReadyOptions().message(), '立即重启安装')
+      ElMessageBox.confirm.mockRejectedValue('cancel')
+      restartButton.props.onClick()
+
+      await vi.waitFor(() => {
+        const readyCalls = ElNotification.mock.calls.filter(([opts]) => opts?.title === '更新已就绪')
+        expect(readyCalls.length).toBeGreaterThanOrEqual(2)
+      })
+      expect(deferred.install).not.toHaveBeenCalled()
+    })
+
+    it('安装成功但重启失败后应保留更新并允许再次重启', async () => {
+      const { check } = await import('@tauri-apps/plugin-updater')
+      const { relaunch } = await import('@tauri-apps/plugin-process')
+      const deferred = createDeferredUpdate('2.0.0')
+      check.mockResolvedValue(deferred.update)
+      mockDialogChoice('update')
+      relaunch.mockRejectedValueOnce(new Error('relaunch failed'))
+
+      await checkForUpdate({ manual: true, hasUnsavedChanges: () => false })
+      deferred.finishDownload()
+
+      await vi.waitFor(() => {
+        expect(pendingReadyOptions()).toBeTruthy()
+      })
+
+      ElMessageBox.confirm.mockResolvedValue('confirm')
+      findButtonByLabel(pendingReadyOptions().message(), '立即重启安装').props.onClick()
+
+      await vi.waitFor(() => {
+        expect(deferred.install).toHaveBeenCalledTimes(1)
+        expect(ElNotification.error).toHaveBeenCalledWith(expect.objectContaining({
+          message: expect.stringContaining('安装更新时发生错误'),
+        }))
+      })
+
+      await vi.waitFor(() => {
+        const readyCalls = ElNotification.mock.calls.filter(([opts]) => opts?.title === '更新已就绪')
+        expect(readyCalls.length).toBeGreaterThanOrEqual(2)
+      })
+
+      relaunch.mockResolvedValue()
+      const readyCalls = ElNotification.mock.calls.filter(([opts]) => opts?.title === '更新已就绪')
+      findButtonByLabel(readyCalls.at(-1)[0].message(), '立即重启安装').props.onClick()
+
+      await vi.waitFor(() => {
+        expect(relaunch).toHaveBeenCalledTimes(2)
+      })
+      expect(deferred.install).toHaveBeenCalledTimes(1)
     })
 
     function pendingReadyOptions() {

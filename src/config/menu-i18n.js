@@ -360,6 +360,8 @@ export default {
         installConfirmUnsaved: '更新已下载完成，但当前有未保存的修改，重启应用将丢失这些修改。确定立即重启安装吗？',
         error: '更新失败',
         errorMsg: '检查更新时发生错误: {error}',
+        downloadErrorMsg: '下载更新时发生错误: {error}',
+        installErrorMsg: '安装更新时发生错误: {error}',
       },
       // 图床设置
       imageHost: {
@@ -777,6 +779,8 @@ export default {
         installConfirmUnsaved: 'The update has been downloaded, but there are unsaved changes that will be lost after restarting. Restart now anyway?',
         error: 'Update Failed',
         errorMsg: 'Error checking for updates: {error}',
+        downloadErrorMsg: 'Error downloading the update: {error}',
+        installErrorMsg: 'Error installing the update: {error}',
       },
       // Image Host Settings
       imageHost: {
@@ -1194,6 +1198,8 @@ export default {
         installConfirmUnsaved: 'アップデートのダウンロードが完了しましたが、未保存の変更があります。再起動するとこれらの変更は失われます。今すぐ再起動しますか？',
         error: 'アップデートエラー',
         errorMsg: 'アップデート確認中にエラーが発生しました: {error}',
+        downloadErrorMsg: 'アップデートのダウンロード中にエラーが発生しました: {error}',
+        installErrorMsg: 'アップデートのインストール中にエラーが発生しました: {error}',
       },
       // 画像ホスト設定
       imageHost: {
@@ -1611,6 +1617,8 @@ export default {
         installConfirmUnsaved: '업데이트 다운로드가 완료되었지만 저장되지 않은 변경 사항이 있습니다. 재시작하면 이러한 변경 사항이 손실됩니다. 지금 재시작하시겠습니까?',
         error: '업데이트 오류',
         errorMsg: '업데이트 확인 중 오류 발생: {error}',
+        downloadErrorMsg: '업데이트 다운로드 중 오류 발생: {error}',
+        installErrorMsg: '업데이트 설치 중 오류 발생: {error}',
       },
       // 이미지 호스트 설정
       imageHost: {

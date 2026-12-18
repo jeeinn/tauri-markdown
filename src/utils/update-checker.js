@@ -154,7 +154,7 @@ function startBackgroundDownload(update, i18n, options = {}) {
       await closeUpdateQuietly(update)
       ElNotification.error({
         title: i18n.error || '更新失败',
-        message: (i18n.errorMsg || '更新失败: {error}').replace('{error}', String(err)),
+        message: (i18n.downloadErrorMsg || '下载更新时发生错误: {error}').replace('{error}', String(err)),
       })
     }
   })()
@@ -200,9 +200,11 @@ function showUpdateReadyNotification(version, i18n, update, options = {}) {
 /**
  * 确认并执行“安装 + 重启”
  */
-async function promptRestartToInstall(update, i18n, { hasUnsavedChanges } = {}) {
+async function promptRestartToInstall(update, i18n, options = {}) {
   if (handlingInstallConfirm) return
   handlingInstallConfirm = true
+  const { hasUnsavedChanges } = options
+  const reopenReady = () => showUpdateReadyNotification(update.version, i18n, update, options)
 
   try {
     let unsaved = false
@@ -223,19 +225,24 @@ async function promptRestartToInstall(update, i18n, { hasUnsavedChanges } = {}) 
         type: unsaved ? 'warning' : 'info',
       })
     } catch {
+      reopenReady()
       return
     }
 
     try {
-      await update.install()
-      pendingInstall = null
+      if (!pendingInstall?.installed) {
+        await update.install()
+        if (pendingInstall) pendingInstall.installed = true
+      }
       const { relaunch } = await import('@tauri-apps/plugin-process')
       await relaunch()
+      pendingInstall = null
     } catch (err) {
       ElNotification.error({
         title: i18n.error || '更新失败',
-        message: (i18n.errorMsg || '更新失败: {error}').replace('{error}', String(err)),
+        message: (i18n.installErrorMsg || '安装更新时发生错误: {error}').replace('{error}', String(err)),
       })
+      reopenReady()
     }
   } finally {
     handlingInstallConfirm = false
