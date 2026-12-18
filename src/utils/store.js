@@ -324,6 +324,7 @@ export async function getZenMode() {
 
 const TABS_KEY = 'tabs'
 const ACTIVE_TAB_ID_KEY = 'activeTabId'
+const IGNORED_UPDATE_VERSION_KEY = 'ignored_update_version'
 
 /**
  * 序列化并保存标签页数组
@@ -423,5 +424,36 @@ export async function getMultiTabMode() {
   } catch (error) {
     console.error('[Store] 读取多标签模式设置失败:', error)
     return true
+  }
+}
+
+// ─── 更新忽略版本 ─────────────────────────────────────────────────────────────
+
+/**
+ * 保存用户选择“忽略本次更新”的版本号
+ * @param {string} version - 要忽略的版本号
+ */
+export async function saveIgnoredUpdateVersion(version) {
+  try {
+    const store = await getStore()
+    await store.set(IGNORED_UPDATE_VERSION_KEY, version)
+    await store.save()
+  } catch (error) {
+    console.error('[Store] 保存忽略的更新版本失败:', error)
+  }
+}
+
+/**
+ * 读取用户选择忽略的更新版本号
+ * @returns {Promise<string|null>}
+ */
+export async function getIgnoredUpdateVersion() {
+  try {
+    const store = await getStore()
+    const version = await store.get(IGNORED_UPDATE_VERSION_KEY)
+    return typeof version === 'string' ? version : null
+  } catch (error) {
+    console.error('[Store] 读取忽略的更新版本失败:', error)
+    return null
   }
 }
