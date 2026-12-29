@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-29
+
+### Added
+- **Update Dialog Options**: Prompt with Update now, Later, and Ignore this version; Later suppresses auto prompts for the current session, Ignore persists the skipped version
+- **Background Update**: Download updates in the background so documents stay editable, then notify when ready to restart and install
+
+### Fixed
+- **Cold Start File Open**: Wait until Vditor is fully initialized before loading a Markdown file opened by file association, fixing intermittent blank content on double-click (fixes #94)
+- **Update Error Messages**: Show clearer download and install failure reasons, and prompt again after a cancelled restart
+
 ## [0.9.2] - 2026-12-17
 
 ### Changed
@@ -262,7 +272,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.2.0] - 2022-09-25
 Demo
 
-[Unreleased]: https://github.com/jeeinn/tauri-markdown/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/jeeinn/tauri-markdown/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/jeeinn/tauri-markdown/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/jeeinn/tauri-markdown/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/jeeinn/tauri-markdown/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/jeeinn/tauri-markdown/compare/v0.8.1...v0.9.0
