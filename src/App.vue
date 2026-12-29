@@ -358,20 +358,47 @@ export default {
         const path = event.payload
         if (path) {
           invoke('log_message', { msg: `[App] open-external-file event: ${path}` })
-          this.handleOpenFile(path)
+          this.openFileWhenReady(path)
         }
       })
     },
 
     /**
+     * 判断 MyVditor 是否已完成异步初始化（after + lute）
+     */
+    isVditorComponentReady(vditor) {
+      if (!vditor) return false
+      if (typeof vditor.isEditorReady === 'function') {
+        return vditor.isEditorReady()
+      }
+      return !!(vditor.editorReady && vditor.vditor?.vditor?.lute)
+    },
+
+    /**
      * 等待编辑器就绪后打开文件（用于启动时或外部打开）
+     * 必须等到 Vditor after 回调完成，仅有 vditor.vditor 时 lute 可能尚未加载
      */
     async openFileWhenReady(path, retryCount = 0) {
-      const MAX_RETRIES = 30
+      const MAX_RETRIES = 100
       const vditor = this.getActiveVditor()
-      if (!vditor?.vditor && retryCount < MAX_RETRIES) {
+      const ready = this.isVditorComponentReady(vditor)
+      if (!ready && retryCount < MAX_RETRIES) {
+        if (retryCount === 0 || retryCount % 10 === 0) {
+          invoke('log_message', {
+            msg: `[App] openFileWhenReady: waiting, retry=${retryCount}, hasVditor=${!!vditor}, ready=${ready}, path=${path}`
+          })
+        }
         await new Promise(r => setTimeout(r, 100))
         return this.openFileWhenReady(path, retryCount + 1)
+      }
+      if (!ready) {
+        invoke('log_message', {
+          msg: `[App] openFileWhenReady: editor still not ready after ${MAX_RETRIES} retries, path=${path}`
+        })
+      } else if (retryCount > 0) {
+        invoke('log_message', {
+          msg: `[App] openFileWhenReady: editor ready after ${retryCount} retries, path=${path}`
+        })
       }
       await this.handleOpenFile(path)
     },
@@ -433,6 +460,7 @@ export default {
     async handleOpenFile(path) {
       if (!path) return
 
+      invoke('log_message', { msg: `[App] handleOpenFile: ${path}` })
       const vditor = this.getActiveVditor()
 
       // 单文档模式：直接在当前编辑器打开文件
@@ -556,21 +584,33 @@ export default {
      * @param {number} retryCount - 当前重试次数
      */
     _loadFileInNewTab(path, targetTabId, retryCount = 0) {
-      const MAX_RETRIES = 10
+      const MAX_RETRIES = 50
       if (!targetTabId) return
 
       const tabContent = this.tabContentRefs.get(targetTabId)
       const vditor = tabContent?.vditorRef
 
-      if (vditor && vditor.vditor) {
-        // Vditor 已初始化，直接加载文件
+      if (this.isVditorComponentReady(vditor)) {
+        invoke('log_message', {
+          msg: `[App] _loadFileInNewTab: editor ready, tabId=${targetTabId}, retry=${retryCount}, path=${path}`
+        })
         vditor.loadFileByPath(path)
         return
       }
 
       if (retryCount < MAX_RETRIES) {
+        if (retryCount === 0 || retryCount % 10 === 0) {
+          invoke('log_message', {
+            msg: `[App] _loadFileInNewTab: waiting, tabId=${targetTabId}, retry=${retryCount}, hasVditor=${!!vditor}, path=${path}`
+          })
+        }
         setTimeout(() => this._loadFileInNewTab(path, targetTabId, retryCount + 1), 200)
+        return
       }
+
+      invoke('log_message', {
+        msg: `[App] _loadFileInNewTab: timeout, tabId=${targetTabId}, path=${path}`
+      })
     },
 
     /**

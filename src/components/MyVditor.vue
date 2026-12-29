@@ -32,6 +32,7 @@ import { isExternalContentChanged, normalizeDiskContentForCompare } from '../uti
 import { replaceFileNamePlaceholder, getFileNameFromPath } from '../utils/string-helper.js'
 // 导入工具函数
 import { uploadFiles } from '../utils/file-upload.js'
+import { isVditorEditorReady, waitForVditorEditorReady } from '../utils/vditor-ready.js'
 
 // 日志级别控制（生产环境可关闭）
 const DEBUG = import.meta.env.DEV;
@@ -46,6 +47,8 @@ export default {
   data() {
     return {
       vditor: '',
+      // after 回调触发且 lute 可用后才为 true；冷启动打开文件必须等到此时
+      editorReady: false,
       welcome: '# ️ Welcome to use Tauri Markdown!',
       project_url: 'https://github.com/jeeinn/tauri-markdown',
       lang: 'zh_CN',
@@ -99,6 +102,7 @@ export default {
   },
   beforeUnmount() {
     // 销毁 Vditor 实例释放内存
+    this.editorReady = false
     if (this.vditor) {
       this.vditor.destroy()
       this.vditor = ''
@@ -267,6 +271,9 @@ export default {
 
     // 初始化 Vditor 编辑器
     initVditor() {
+      this.editorReady = false
+      invoke('log_message', { msg: `initVditor: start, tabId=${this.tabId}` }).catch(() => {})
+
       // 销毁现有实例前先清理侧栏增强
       this.outlineSidebar?.destroy()
 
@@ -311,6 +318,11 @@ export default {
       };
 
       vditorConfCopy.options.after = () => {
+        this.editorReady = true
+        invoke('log_message', {
+          msg: `MyVditor after: editor ready, tabId=${this.tabId}, hasLute=${!!this.vditor?.vditor?.lute}`
+        }).catch(() => {})
+
         this.observeContentChange();
         
         // 初始化滚动记忆管理器
@@ -397,6 +409,33 @@ export default {
     },
 
     // ========== 文件管理 ==========
+
+    isEditorReady() {
+      return isVditorEditorReady(this.vditor, this.editorReady)
+    },
+
+    async waitForEditorReady(timeoutMs = 10000) {
+      if (this.isEditorReady()) {
+        return true
+      }
+
+      await invoke('log_message', {
+        msg: `waitForEditorReady: waiting, tabId=${this.tabId}, editorReady=${this.editorReady}, hasInner=${!!this.vditor?.vditor}, hasLute=${!!this.vditor?.vditor?.lute}`
+      })
+
+      const ready = await waitForVditorEditorReady(
+        () => ({ vditor: this.vditor, editorReady: this.editorReady }),
+        { timeoutMs, intervalMs: 50 }
+      )
+
+      if (!ready) {
+        await invoke('log_message', {
+          msg: `waitForEditorReady: timeout after ${timeoutMs}ms, tabId=${this.tabId}, editorReady=${this.editorReady}, hasInner=${!!this.vditor?.vditor}, hasLute=${!!this.vditor?.vditor?.lute}`
+        })
+      }
+
+      return ready
+    },
 
     /**
      * 同步当前文档目录到 Rust 端，供 tmd 协议解析本地图片预览
@@ -711,63 +750,73 @@ export default {
     async loadFileByPath(filePath) {
       await invoke('log_message', { msg: `loadFileByPath: ${filePath}` });
 
-      if (!this.vditor) {
-        console.error('[ERROR] Vditor 未初始化')
-        await invoke('log_message', { msg: 'loadFileByPath: Vditor not initialized!' });
+      const ready = await this.waitForEditorReady()
+      if (!ready) {
+        console.error('[ERROR] Vditor 未就绪')
+        await invoke('log_message', { msg: `loadFileByPath: Vditor not ready, abort: ${filePath}` });
         return false
       }
 
-      const fileExists = await exists(filePath)
-      if (!fileExists) {
-        ElNotification.error(this.t.openFile.notExist)
-        await invoke('log_message', { msg: `loadFileByPath: file not exists: ${filePath}` });
-        return false
-      }
+      try {
+        const fileExists = await exists(filePath)
+        if (!fileExists) {
+          ElNotification.error(this.t.openFile.notExist)
+          await invoke('log_message', { msg: `loadFileByPath: file not exists: ${filePath}` });
+          return false
+        }
 
-      const data = await readTextFile(filePath)
+        const data = await readTextFile(filePath)
 
-      this.currentFilePath = filePath
-      await this.syncAssetBaseDir()
+        this.currentFilePath = filePath
+        await this.syncAssetBaseDir()
 
-      const convertedContent = imagePathMapper.convertToAssetUrl(data);
-      console.log('[Load] 已转换相对路径为 tmd URL');
+        const convertedContent = imagePathMapper.convertToAssetUrl(data);
+        console.log('[Load] 已转换相对路径为 tmd URL');
 
-      // 切换文件前保存当前文件的滚动位置
-      this.scrollMemory?.saveCurrentScrollPosition()
+        // 切换文件前保存当前文件的滚动位置
+        this.scrollMemory?.saveCurrentScrollPosition()
 
-      this.vditor.setValue(convertedContent)
+        this.vditor.setValue(convertedContent)
 
-      // 保存转换后的内容作为基准，确保 checkContentModified 比较的是同一种格式
-      this.originalContent = convertedContent
-      this.isContentModified = false
-      this.lastPromptedExternalContent = null
-      this.fileMissing = false
+        // 保存转换后的内容作为基准，确保 checkContentModified 比较的是同一种格式
+        this.originalContent = convertedContent
+        this.isContentModified = false
+        this.lastPromptedExternalContent = null
+        this.fileMissing = false
 
-      // 同步文件路径和修改状态到 tab store
-      this.syncFilePathToTab(filePath, false)
+        // 同步文件路径和修改状态到 tab store
+        this.syncFilePathToTab(filePath, false)
 
-      await saveLastFilePath(filePath)
-      await this.updateWindowTitle()
+        await saveLastFilePath(filePath)
+        await this.updateWindowTitle()
 
-      // 恢复滚动位置：单文档模式直接恢复，多标签模式仅恢复当前激活标签
-      if (this.tabId === 'default') {
-        // 单文档模式
-        this.scrollMemory?.restoreScrollPosition(filePath)
-      } else {
-        // 多标签模式：仅激活标签立即恢复，其他标签切换时再恢复
-        try {
-          const tabStore = useTabStore()
-          if (tabStore.activeTabId === this.tabId) {
+        // 恢复滚动位置：单文档模式直接恢复，多标签模式仅恢复当前激活标签
+        if (this.tabId === 'default') {
+          // 单文档模式
+          this.scrollMemory?.restoreScrollPosition(filePath)
+        } else {
+          // 多标签模式：仅激活标签立即恢复，其他标签切换时再恢复
+          try {
+            const tabStore = useTabStore()
+            if (tabStore.activeTabId === this.tabId) {
+              this.scrollMemory?.restoreScrollPosition(filePath)
+            }
+          } catch {
             this.scrollMemory?.restoreScrollPosition(filePath)
           }
-        } catch {
-          this.scrollMemory?.restoreScrollPosition(filePath)
         }
-      }
 
-      await invoke('log_message', { msg: `loadFileByPath: success, file loaded: ${filePath}` });
-      await this.setupFileWatcher(filePath)
-      return true
+        await invoke('log_message', { msg: `loadFileByPath: success, file loaded: ${filePath}` });
+        await this.setupFileWatcher(filePath)
+        return true
+      } catch (error) {
+        const message = error?.message || String(error)
+        console.error('[ERROR] loadFileByPath 失败:', error)
+        await invoke('log_message', {
+          msg: `loadFileByPath: failed: ${filePath}, error=${message}, editorReady=${this.editorReady}, hasLute=${!!this.vditor?.vditor?.lute}`
+        })
+        return false
+      }
     },
     // 新建空白文档
     async newFile() {
